@@ -1,12 +1,11 @@
-# #   Understanding Database Connection Pooling in pdr_run (SQLAlchemy QueuePool)
+#   Understanding Database Connection Pooling in pdr_run (SQLAlchemy QueuePool)
 
 
   This entry explains how pdr_run manages database connections, particularly in parallel execution scenarios, and
   how pool_size and max_overflow settings are crucial for stability and scalability.
 
-## ##   ---
 
-## ##   1. Introduction to pool_size and max_overflow
+##   1. Introduction to pool_size and max_overflow
 
 
   When pdr_run connects to a relational database (like MySQL), it uses SQLAlchemy's connection pooling mechanism,
@@ -23,7 +22,7 @@
    * `pool_timeout`: The maximum number of seconds to wait for a connection to become available from the pool if
      none are currently free and the pool has reached pool_size + max_overflow.
 
- ## ##  2. The Impact of Multiprocessing (joblib.Parallel)
+##  2. The Impact of Multiprocessing (joblib.Parallel)
 
 
   pdr_run utilizes joblib.Parallel for parallel execution of model jobs. On Linux systems, joblib typically uses
@@ -36,7 +35,7 @@
    * Multiple Connection Pools: This means if you run N workers, you effectively have N separate QueuePool
      instances, each managing its own set of connections to the database.
 
-## ##   3. Why Conservative Defaults are Essential
+##   3. Why Conservative Defaults are Essential
 
 
   Given the "singleton per process" behavior:
@@ -51,7 +50,7 @@
      values define the connection capacity per worker process.
 
 
-## ##   4. Total Connections and Scalability
+##   4. Total Connections and Scalability
 
   The total number of connections that pdr_run will open to the database scales linearly with the number of worker
   processes:
@@ -65,14 +64,14 @@
    * 100 workers × (5 pool_size + 5 max_overflow) = 100 × 10 = 1000 total connections.
 
 
-## ##   5. When to Adjust pool_size and max_overflow for Many Workers
+##   5. When to Adjust pool_size and max_overflow for Many Workers
 
 
   The current default of (5, 5) is a safe starting point. However, if you plan to use a large number of workers
   (e.g., tens or hundreds) or deploy to a computing cluster with a strict max_connections limit on the database
   server, you must adjust these parameters.
 
-## ##   Best Practices for Scaling:
+##   Best Practices for Scaling:
 
 
    1. Know Your Database's `max_connections` Limit: Before running pdr_run with many workers, find out the
@@ -89,7 +88,7 @@
          or 2) to minimize idle connections.
        * A very common pattern for workers is pool_size=1, max_overflow=2 for a total of 3 connections per worker.
 
-### ###   How to Change the Parameters:
+###   How to Change the Parameters:
 
 
   You can override the default pool_size and max_overflow settings (defined in pdr_run/config/default_config.py)
