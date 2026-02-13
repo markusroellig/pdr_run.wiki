@@ -2,10 +2,10 @@
 
 
   This entry explains how pdr_run manages database connections, particularly in parallel execution scenarios, and
-  how pool_size and max_overflow settings are crucial for stability and scalability.
+  how `pool_size` and `max_overflow` settings are crucial for stability and scalability.
 
 
-##   1. Introduction to pool_size and max_overflow
+##   1. Introduction to `pool_size` and `max_overflow`
 
 
   When pdr_run connects to a relational database (like MySQL), it uses SQLAlchemy's connection pooling mechanism,
@@ -20,9 +20,9 @@
      create beyond pool_size if all existing connections in the pool are currently in use. Once the demand
      subsides, these overflow connections are eventually closed.
    * `pool_timeout`: The maximum number of seconds to wait for a connection to become available from the pool if
-     none are currently free and the pool has reached pool_size + max_overflow.
+     none are currently free and the pool has reached `pool_size + max_overflow`.
 
-##  2. The Impact of Multiprocessing (joblib.Parallel)
+##  2. The Impact of Multiprocessing (`joblib.Parallel`)
 
 
   pdr_run utilizes joblib.Parallel for parallel execution of model jobs. On Linux systems, joblib typically uses
@@ -41,12 +41,12 @@
   Given the "singleton per process" behavior:
 
 
-   * Initial Problem: The previous default settings (e.g., pool_size=20, max_overflow=30) were designed more for a
+   * Initial Problem: The previous default settings (e.g., `pool_size=20, max_overflow=30`) were designed more for a
      single application instance. With N workers, this could quickly lead to N * (20 + 30) = N * 50 potential
      connections. Even a small number of workers (e.g., 5 workers) could attempt to open 250 connections, often
-     exceeding a database server's max_connections limit.
-   * The Fix: To prevent database overload (sqlalchemy.exc.TimeoutError or "too many connections" errors), the
-     default pool_size and max_overflow were made much more conservative (e.g., pool_size=5, max_overflow=5). These
+     exceeding a database server's `max_connections` limit.
+   * The Fix: To prevent database overload (`sqlalchemy.exc.TimeoutError` or "too many connections" errors), the
+     default `pool_size` and `max_overflow` were made much more conservative (e.g., `pool_size=5, max_overflow=5`). These
      values define the connection capacity per worker process.
 
 
@@ -55,20 +55,20 @@
   The total number of connections that pdr_run will open to the database scales linearly with the number of worker
   processes:
 
-  Total Max Connections = Number_of_workers × (pool_size + max_overflow)
+  Total Max Connections = Number_of_workers × (`pool_size` + `max_overflow`)
 
 
   Example (with new defaults):
-   * 4 workers × (5 pool_size + 5 max_overflow) = 4 × 10 = 40 total connections.
-   * 10 workers × (5 pool_size + 5 max_overflow) = 10 × 10 = 100 total connections.
-   * 100 workers × (5 pool_size + 5 max_overflow) = 100 × 10 = 1000 total connections.
+   * 4 workers × (5 `pool_size` + 5 `max_overflow`) = 4 × 10 = 40 total connections.
+   * 10 workers × (5 `pool_size` + 5 `max_overflow`) = 10 × 10 = 100 total connections.
+   * 100 workers × (5 `pool_size` + 5 `max_overflow`) = 100 × 10 = 1000 total connections.
 
 
 ##   5. When to Adjust pool_size and max_overflow for Many Workers
 
 
   The current default of (5, 5) is a safe starting point. However, if you plan to use a large number of workers
-  (e.g., tens or hundreds) or deploy to a computing cluster with a strict max_connections limit on the database
+  (e.g., tens or hundreds) or deploy to a computing cluster with a strict `max_connections` limit on the database
   server, you must adjust these parameters.
 
 ##   Best Practices for Scaling:
@@ -84,20 +84,22 @@
    4. Tune for Performance:
        * If your workers perform many frequent, short database operations, a slightly higher pool_size per worker
          might be beneficial.
-       * If database operations are infrequent or sparse, you can set pool_size=1 or 2 with a small max_overflow (1
+       * If database operations are infrequent or sparse, you can set `pool_size=1` or 2 with a small max_overflow (1
          or 2) to minimize idle connections.
-       * A very common pattern for workers is pool_size=1, max_overflow=2 for a total of 3 connections per worker.
+       * A very common pattern for workers is `pool_size=1`, `max_overflow=2` for a total of 3 connections per worker.
 
 ###   How to Change the Parameters:
 
 
-  You can override the default pool_size and max_overflow settings (defined in pdr_run/config/default_config.py)
+  You can override the default `pool_size` and `max_overflow` settings (defined in `pdr_run/config/default_config.py`)
   using your my_config.yaml:
 
+``` yaml  
    1 # my_config.yaml
    2 database:
    3   pool_size: 2      # Adjusted for a specific deployment
    4   max_overflow: 1   # Adjusted for a specific deployment
+```
 
 
   (Future improvement: These parameters could also be made configurable via environment variables for easier
